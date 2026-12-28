@@ -477,9 +477,10 @@ func TestMergeBudgetOutlivesRequiredGates(t *testing.T) {
 	// outlive its slowest job, and the release job must hold the watch plus
 	// the guarded merge wait inside GitHub's 360-minute hosted job limit.
 	const queueing = 15 * time.Minute
+	const predecessors = 15 * time.Minute
 	mutationBudget := time.Duration(workflow.Jobs["mutation"].TimeoutMinutes) * time.Minute
-	if mutationBudget <= 0 || watchBudget < mutationBudget+queueing {
-		t.Fatalf("authoritative watch %v must outlive Mutation Testing's %v plus %v queueing", watchBudget, mutationBudget, queueing)
+	if mutationBudget <= 0 || watchBudget < mutationBudget+predecessors+queueing {
+		t.Fatalf("authoritative watch %v must outlive Mutation Testing's %v plus %v predecessors and %v queueing", watchBudget, mutationBudget, predecessors, queueing)
 	}
 	release, err := os.ReadFile("../../workflows/auto-release.yml")
 	if err != nil {

@@ -23,6 +23,13 @@ on:
 permissions:
   contents: read
 
+# Pull-request runs share a group so a newer head cancels the superseded run.
+# Push, dispatch, and workflow_call runs use the unique run ID, which keeps
+# main-branch CI and Auto Release's authoritative changelog dispatch independent.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   # ── Build & Test ───────────────────────────────────────────────
   build-and-test:
@@ -376,6 +383,11 @@ jobs:
   mutation:
     name: Mutation Testing
     runs-on: ubuntu-latest
+    # Skip the multi-hour mutation run when Build & Test or Lint already failed.
+    # Default needs semantics skip this job unless both predecessors succeed.
+    # Quality Gate still fails because those jobs failed, and because a skipped
+    # mutation result is not success.
+    needs: [build-and-test, lint]
     # Each covered mutant executes real package tests. 39 successful hosted
     # runs from 2026-11-06 to 2026-11-10 took 110 to 175 minutes. Auto Release
     # waits for this job inside a 360-minute hosted job, so keep this limit,

@@ -156,6 +156,9 @@ func validateVersionedWorkflows() {
 	require(equal(ci.On.PullRequest.Branches, "main"), "CI must target pull requests to main")
 	require(equal(ci.On.PullRequest.Types, "opened", "synchronize", "reopened", "ready_for_review", "edited"), "CI pull-request events changed")
 	require(equal(ci.On.Push.Branches, "main"), "CI must report status for the main branch badge")
+	require(ci.Concurrency != nil, "CI must cancel superseded pull-request runs")
+	require(ci.Concurrency.Group == "ci-${{ github.event.pull_request.number || github.run_id }}", "CI concurrency must isolate pull requests and leave main-branch runs independent")
+	require(ci.Concurrency.CancelInProgress, "superseded pull-request CI runs must cancel in progress")
 
 	validateSecurityCI(ci, ciContent)
 	validateReviewCI(ci)
@@ -276,6 +279,8 @@ func validateReleaseConfiguration(ci, autoRelease workflow, qualityToolsContent 
 
 	mutationJob, ok := ci.Jobs["mutation"]
 	require(ok, "CI must define the mutation job")
+	require(equal(mutationJob.Needs, "build-and-test", "lint"), "mutation testing must wait for Build & Test and Lint")
+	require(mutationJob.If == "", "mutation testing must skip through default failed-needs semantics")
 	fixtureStep := namedStep(mutationJob, "Verify mutation threshold fixtures")
 	require(strings.TrimSpace(fixtureStep.Run) == "bash .github/scripts/test-mutation-gate.sh", "CI must test distinct uncovered and live mutation failures")
 	mutationStep := namedStep(mutationJob, "Enforce: mutation efficacy ≥ 90% and mutator coverage ≥ 90%")
@@ -368,9 +373,10 @@ func validateChangelogPreparation(job workflowJob, prepare workflowStep) {
 // Auto Release waits for the dispatched changelog CI run and then for the
 // guarded merge, all inside one GitHub-hosted job.
 const (
-	hostedJobLimitMinutes     = 360
-	changelogMergeWaitMinutes = 90 // changelog-merge executionTimeout for "enable"
-	authoritativeQueueMinutes = 15
+	hostedJobLimitMinutes      = 360
+	changelogMergeWaitMinutes  = 90 // changelog-merge executionTimeout for "enable"
+	authoritativeQueueMinutes  = 15
+	mutationPredecessorMinutes = 15 // Build & Test and Lint now run before Mutation Testing
 )
 
 var authoritativeWatchPattern = regexp.MustCompile(`timeout ([1-9][0-9]*)m gh run watch "\$run_id" --repo "\$repo" --exit-status`)
@@ -381,7 +387,7 @@ func validateReleaseWaitBudget(ci workflow, releaseJob workflowJob, authoritativ
 	watch, err := strconv.Atoi(match[1])
 	require(err == nil, "authoritative verifier watch must be a whole number of minutes")
 	mutation := ci.Jobs["mutation"].TimeoutMinutes
-	require(mutation > 0 && watch >= mutation+authoritativeQueueMinutes, "authoritative run watch must outlive the Mutation Testing timeout plus queueing")
+	require(mutation > 0 && watch >= mutation+mutationPredecessorMinutes+authoritativeQueueMinutes, "authoritative run watch must outlive the Mutation Testing timeout plus queueing")
 	release := releaseJob.TimeoutMinutes
 	require(release >= watch+changelogMergeWaitMinutes+authoritativeQueueMinutes && release <= hostedJobLimitMinutes, "Auto Release job timeout must cover the run watch and guarded merge within the hosted job limit")
 }
