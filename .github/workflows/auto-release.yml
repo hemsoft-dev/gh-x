@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     # Covers the authoritative-run watch, the guarded merge wait and the
     # release steps, inside GitHub's 360-minute hosted job limit.
-    timeout-minutes: 350
+    timeout-minutes: 360
     permissions:
       actions: write
       attestations: write

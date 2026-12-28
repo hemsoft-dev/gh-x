@@ -486,7 +486,7 @@ func TestRepositoryValidationRejectsShortReleaseWaits(t *testing.T) {
 		path, old, new, wantErr string
 	}{
 		"watch shorter than mutation": {
-			".github/scripts/verify-authoritative-run.sh", "timeout 240m gh run watch", "timeout 60m gh run watch",
+			".github/scripts/verify-authoritative-run.sh", "timeout 255m gh run watch", "timeout 60m gh run watch",
 			"authoritative run watch must outlive the Mutation Testing timeout",
 		},
 		"mutation longer than watch": {
@@ -494,11 +494,11 @@ func TestRepositoryValidationRejectsShortReleaseWaits(t *testing.T) {
 			"authoritative run watch must outlive the Mutation Testing timeout",
 		},
 		"release job without room for the merge wait": {
-			".github/workflows/auto-release.yml", "    timeout-minutes: 350\n", "    timeout-minutes: 300\n",
+			".github/workflows/auto-release.yml", "    timeout-minutes: 360\n", "    timeout-minutes: 300\n",
 			"Auto Release job timeout must cover the run watch and guarded merge",
 		},
 		"release job past the hosted limit": {
-			".github/workflows/auto-release.yml", "    timeout-minutes: 350\n", "    timeout-minutes: 400\n",
+			".github/workflows/auto-release.yml", "    timeout-minutes: 360\n", "    timeout-minutes: 400\n",
 			"within the hosted job limit",
 		},
 	} {
